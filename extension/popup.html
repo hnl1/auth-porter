@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auth Porter</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="icons/icon48.png" alt="Auth Porter" width="20" height="20">
+        <span class="brand-title">Auth Porter</span>
+      </div>
+      <span id="current-origin" class="origin-pill" title="">
+        <span id="page-dot" class="status-dot"></span>
+        <span id="origin-text">--</span>
+      </span>
+    </header>
+
+    <section class="toolbar">
+      <div class="page-detect-bar">
+        <span id="page-detect-text" class="detect-text">正在检测当前页…</span>
+        <span id="config-scope-badge" class="badge hidden"></span>
+      </div>
+      <div class="actions">
+        <button id="btn-extract" class="btn btn-primary" type="button" disabled>
+          提取当前页
+        </button>
+        <button id="btn-clear-page" class="btn btn-outline-danger" type="button" disabled title="仅清除当前页 localStorage 并刷新，不调用服务端退出登录">
+          清除当前页
+        </button>
+      </div>
+      <div class="client-cmd-row">
+        <span class="card-title">复制控制台命令</span>
+        <div class="inline-actions">
+          <button id="btn-copy-extract-data" class="btn btn-xs btn-secondary" type="button" title="在客户端控制台执行，提取登录态 JSON 到剪贴板（可粘贴/保存到插件）">
+            提取登录态
+          </button>
+          <button id="btn-copy-extract-apply" class="btn btn-xs btn-secondary" type="button" title="在客户端控制台执行，直接生成应用命令到剪贴板（可粘贴到另一控制台执行）">
+            提取为应用命令
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="status-bar" class="status hidden" role="status" aria-live="polite"></section>
+
+    <section class="card clipboard-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="card-title">剪贴板</span>
+          <span id="clipboard-badge" class="badge hidden">已识别</span>
+        </div>
+        <div class="inline-actions">
+          <button id="btn-clip-save" class="btn btn-xs btn-ghost" type="button" disabled>仅保存</button>
+          <button id="btn-clip-apply" class="btn btn-xs btn-accent" type="button" disabled>应用</button>
+        </div>
+      </div>
+      <div id="clipboard-empty" class="empty-hint">
+        未检测到插件数据
+      </div>
+      <div id="clipboard-preview" class="record-summary hidden">
+        <div class="record-top">
+          <span id="clip-account" class="record-account">--</span>
+          <div class="record-meta-right">
+            <span id="clip-expiry" class="expiry-badge hidden"></span>
+            <span id="clip-time" class="record-time">--</span>
+          </div>
+        </div>
+        <div id="clip-sub" class="record-sub">--</div>
+      </div>
+    </section>
+
+    <section class="card records-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="card-title">已保存登录态</span>
+          <span id="records-count" class="badge">0</span>
+        </div>
+      </div>
+      <div id="records-empty" class="empty-hint">
+        暂无保存记录，可点「提取当前页」或从剪贴板「仅保存」
+      </div>
+      <ul id="records-list" class="records-list hidden"></ul>
+    </section>
+
+    <details class="settings">
+      <summary class="settings-summary">设置与手动导入</summary>
+      <div class="settings-body">
+        <div class="settings-scope-row">
+          <span class="field-label">配置作用域</span>
+          <div class="segmented" role="tablist" aria-label="配置作用域">
+            <button id="scope-site" class="seg-btn active" type="button" data-scope="site">当前域名</button>
+            <button id="scope-default" class="seg-btn" type="button" data-scope="default">全局默认</button>
+          </div>
+        </div>
+        <div id="settings-scope-hint" class="scope-hint"></div>
+
+        <label class="field">
+          <span class="field-label">localStorage Keys（逗号分隔）</span>
+          <input id="input-keys" class="field-input" type="text" placeholder="token, user">
+        </label>
+        <label class="field">
+          <span class="field-label">应用后跳转 Hash（留空则仅刷新）</span>
+          <input id="input-redirect" class="field-input" type="text" placeholder="#/">
+        </label>
+        <label class="field">
+          <span class="field-label">展示名字段路径（可选，逗号分隔）</span>
+          <input id="input-label-paths" class="field-input" type="text" placeholder="如 user.username, profile.email">
+        </label>
+        <div class="settings-actions">
+          <button id="btn-save-settings" class="btn btn-small" type="button">保存配置</button>
+          <button id="btn-reset-site" class="btn btn-small hidden" type="button">恢复继承默认</button>
+        </div>
+
+        <div id="custom-origins-wrap" class="custom-origins hidden">
+          <span class="field-label">已单独配置的域名</span>
+          <div id="custom-origins-list" class="origin-chips"></div>
+        </div>
+
+        <hr class="divider">
+
+        <label class="field">
+          <span class="field-label">手动粘贴登录态 JSON（仅保存到列表，不应用）</span>
+          <textarea
+            id="input-manual-import"
+            class="field-textarea"
+            rows="3"
+            placeholder='粘贴 Auth Porter JSON 或 {"token":"...","user":"..."}'
+          ></textarea>
+        </label>
+        <div class="settings-actions">
+          <button id="btn-manual-import" class="btn btn-small" type="button">保存到列表</button>
+          <button id="btn-clear-all" class="btn btn-small btn-danger" type="button">清空全部保存</button>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
